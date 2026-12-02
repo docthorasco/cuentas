@@ -1,0 +1,1528 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi Control Financiero | Finanzas Personales y Apartados</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        banorte: {
+                            red: '#EB0029',
+                            dark: '#1E293B'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos personalizados mínimos para scrollbars y animaciones suaves */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .fade-in {
+            animation: fadeIn 0.25s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Notificación Toast Flotante (Reemplaza alert()) -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Barra Superior -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+            <!-- Logo y Título -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-md">
+                    <i data-lucide="wallet" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Mi Control Financiero</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">Conciliación mensual, facturación y apartados</p>
+                </div>
+            </div>
+
+            <!-- Controles de Periodo y Acciones -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <!-- Selector de Mes / Año -->
+                <div class="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200">
+                    <button id="prevMonthBtn" title="Mes anterior" class="p-1.5 rounded-lg hover:bg-white hover:shadow-sm text-slate-600 transition">
+                        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                    </button>
+                    <select id="monthSelector" class="bg-transparent text-sm font-semibold text-slate-800 px-2 py-1 focus:outline-none cursor-pointer">
+                        <!-- Llenado dinámicamente -->
+                    </select>
+                    <select id="yearSelector" class="bg-transparent text-sm font-semibold text-slate-800 px-2 py-1 focus:outline-none cursor-pointer">
+                        <!-- Llenado dinámicamente -->
+                    </select>
+                    <button id="nextMonthBtn" title="Mes siguiente" class="p-1.5 rounded-lg hover:bg-white hover:shadow-sm text-slate-600 transition">
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Botón Exportar CSV -->
+                <button onclick="exportToCSV()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium rounded-xl transition shadow-sm">
+                    <i data-lucide="download" class="w-4 h-4 text-slate-500"></i>
+                    <span class="hidden md:inline">Exportar CSV</span>
+                </button>
+
+                <!-- Botón Reiniciar / Datos Demo -->
+                <button onclick="openResetModal()" title="Opciones de datos" class="p-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-600 rounded-xl transition shadow-sm">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 1. TARJETAS DE RESUMEN EN TIEMPO REAL -->
+        <section aria-label="Resumen Financiero" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <!-- Tarjeta 1: Saldo Libre en Débito -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between relative overflow-hidden">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">Débito Disponible</span>
+                    <i data-lucide="landmark" class="w-4 h-4 text-emerald-600"></i>
+                </div>
+                <div>
+                    <div id="cardDebitFree" class="text-2xl font-bold text-slate-900">$0.00</div>
+                    <p class="text-xs text-slate-500 mt-1">
+                        Total en banco: <span id="cardDebitTotal" class="font-semibold text-slate-700">$0.00</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Tarjeta 2: Total en Apartados -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg">En Apartados</span>
+                    <i data-lucide="piggy-bank" class="w-4 h-4 text-indigo-600"></i>
+                </div>
+                <div>
+                    <div id="cardApartadosTotal" class="text-2xl font-bold text-indigo-700">$0.00</div>
+                    <p class="text-xs text-slate-500 mt-1">
+                        <span id="cardApartadosCount">0</span> apartados activos
+                    </p>
+                </div>
+            </div>
+
+            <!-- Tarjeta 3: Efectivo en Cartera -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-teal-700 bg-teal-50 px-2.5 py-1 rounded-lg">Efectivo Cartera</span>
+                    <i data-lucide="banknote" class="w-4 h-4 text-teal-600"></i>
+                </div>
+                <div>
+                    <div id="cardCashBalance" class="text-2xl font-bold text-slate-900">$0.00</div>
+                    <p class="text-xs text-slate-500 mt-1">Físico disponible hoy</p>
+                </div>
+            </div>
+
+            <!-- Tarjeta 4: Deuda / Gasto Tarjeta de Crédito -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg">Tarjeta Crédito</span>
+                    <i data-lucide="credit-card" class="w-4 h-4 text-rose-600"></i>
+                </div>
+                <div>
+                    <div id="cardCreditDebt" class="text-2xl font-bold text-rose-600">$0.00</div>
+                    <p class="text-xs text-slate-500 mt-1">
+                        Por facturar: <span id="cardInvoicePending" class="font-semibold text-amber-600">0 movs</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Tarjeta 5: Balance Neto del Mes -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">Flujo del Mes</span>
+                    <i data-lucide="trending-up" class="w-4 h-4 text-slate-600"></i>
+                </div>
+                <div>
+                    <div id="cardNetMonth" class="text-2xl font-bold text-slate-900">$0.00</div>
+                    <p class="text-xs text-slate-500 mt-1">
+                        Ingresos vs. Gastos del mes
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- GRID PRINCIPAL: IZQUIERDA (Registro + Movimientos) Y DERECHA (Apartados + Conciliación) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- COLUMNA IZQUIERDA (7 cols en desktop): Registro Rápido + Lista de Movimientos -->
+            <div class="lg:col-span-7 space-y-6">
+
+                <!-- 2. REGISTRO RÁPIDO DE MOVIMIENTOS -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                            </span>
+                            Registrar Movimiento
+                        </h2>
+                        <span id="formHelperBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-rose-50 text-rose-700">
+                            Salida de dinero
+                        </span>
+                    </div>
+
+                    <form id="transactionForm" class="space-y-4">
+                        <!-- Selector visual de Tipo de Movimiento -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Tipo de Movimiento</label>
+                            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2" id="typeSelectorGrid">
+                                <button type="button" data-type="expense" class="type-btn active flex flex-col items-center justify-center p-2.5 rounded-xl border text-xs font-semibold transition border-rose-500 bg-rose-50 text-rose-700">
+                                    <i data-lucide="arrow-up-right" class="w-4 h-4 mb-1"></i>
+                                    Gasto
+                                </button>
+                                <button type="button" data-type="income_bank" class="type-btn flex flex-col items-center justify-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold transition">
+                                    <i data-lucide="arrow-down-left" class="w-4 h-4 mb-1"></i>
+                                    Ingreso / Transf.
+                                </button>
+                                <button type="button" data-type="income_cash" class="type-btn flex flex-col items-center justify-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold transition">
+                                    <i data-lucide="coins" class="w-4 h-4 mb-1"></i>
+                                    Recibo Efectivo
+                                </button>
+                                <button type="button" data-type="atm_withdrawal" class="type-btn flex flex-col items-center justify-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold transition">
+                                    <i data-lucide="repeat" class="w-4 h-4 mb-1"></i>
+                                    Retiro Efectivo
+                                </button>
+                                <button type="button" data-type="cc_payment" class="type-btn flex flex-col items-center justify-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold transition col-span-2 sm:col-span-1">
+                                    <i data-lucide="credit-card" class="w-4 h-4 mb-1"></i>
+                                    Pago Tarjeta
+                                </button>
+                            </div>
+                            <input type="hidden" id="txType" value="expense">
+                        </div>
+
+                        <!-- Fila 1: Monto, Método de Pago y Fecha -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label for="txAmount" class="block text-xs font-semibold text-slate-600 mb-1">Monto ($ MXN)</label>
+                                <div class="relative">
+                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">$</span>
+                                    <input type="number" id="txAmount" step="0.01" min="0.01" required placeholder="0.00"
+                                        class="w-full pl-7 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="txMethod" class="block text-xs font-semibold text-slate-600 mb-1">Método / Cuenta</label>
+                                <select id="txMethod" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
+                                    <option value="debit">Tarjeta Débito (Banorte)</option>
+                                    <option value="credit">Tarjeta de Crédito</option>
+                                    <option value="transfer">Transferencia Bancaria</option>
+                                    <option value="cash">Efectivo</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="txDate" class="block text-xs font-semibold text-slate-600 mb-1">Fecha</label>
+                                <input type="date" id="txDate" required
+                                    class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
+                            </div>
+                        </div>
+
+                        <!-- Fila 2: Concepto y Categoría -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="sm:col-span-2">
+                                <label for="txConcept" class="block text-xs font-semibold text-slate-600 mb-1">Concepto / Descripción</label>
+                                <input type="text" id="txConcept" required placeholder="Ej. Supermercado, Gasolina, Pago cliente..."
+                                    class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-800 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
+                            </div>
+
+                            <div>
+                                <label for="txCategory" class="block text-xs font-semibold text-slate-600 mb-1">Categoría</label>
+                                <select id="txCategory" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
+                                    <option value="Comida">Comida / Súper</option>
+                                    <option value="Transporte">Transporte / Gasolina</option>
+                                    <option value="Servicios">Servicios (Luz, Agua, Tel)</option>
+                                    <option value="Hogar">Hogar / Renta</option>
+                                    <option value="Salud">Salud / Farmacia</option>
+                                    <option value="Negocio">Negocio / Trabajo</option>
+                                    <option value="Entretenimiento">Entretenimiento</option>
+                                    <option value="Otro">Otro / Interno</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Fila 3: Switch Facturación y Botón Guardar -->
+                        <div class="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-100">
+                            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                                <input type="checkbox" id="txNeedsInvoice" class="w-4 h-4 text-amber-600 border-slate-300 rounded focus:ring-amber-500">
+                                <span class="text-sm font-medium text-slate-700 flex items-center gap-1.5">
+                                    <i data-lucide="file-text" class="w-4 h-4 text-amber-500"></i>
+                                    ¿Se debe facturar?
+                                </span>
+                            </label>
+
+                            <button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-xl shadow-sm transition active:scale-[0.99]">
+                                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                Guardar Movimiento
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- HISTORIAL Y FILTROS DE MOVIMIENTOS DEL MES -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-100">
+                        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                            <h2 class="text-base font-bold text-slate-900">Movimientos del Mes</h2>
+                            <span id="txCountBadge" class="text-xs font-semibold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">0 registros</span>
+                        </div>
+
+                        <!-- Filtros rápidos -->
+                        <div class="flex flex-wrap gap-1.5" id="filterPills">
+                            <button type="button" data-filter="all" class="filter-pill active px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white transition">Todos</button>
+                            <button type="button" data-filter="invoice_pending" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 transition">Por Facturar</button>
+                            <button type="button" data-filter="credit" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Tarjeta Crédito</button>
+                            <button type="button" data-filter="debit_transfer" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Débito / Transf.</button>
+                            <button type="button" data-filter="cash" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Efectivo</button>
+                        </div>
+                    </div>
+
+                    <!-- Lista / Tabla Responsiva -->
+                    <div class="divide-y divide-slate-100 max-h-[540px] overflow-y-auto" id="transactionsList">
+                        <!-- Renderizado dinámicamente -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLUMNA DERECHA (5 cols en desktop): Apartados Banorte + Conciliación Mensual -->
+            <div class="lg:col-span-5 space-y-6">
+
+                <!-- 3. APARTADOS ESTILO BANORTE -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
+                                <i data-lucide="layers" class="w-4 h-4"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base font-bold text-slate-900">Mis Apartados</h2>
+                                <p class="text-xs text-slate-500">Sobres dentro de tu cuenta débito</p>
+                            </div>
+                        </div>
+                        <button onclick="toggleNewApartadoForm()" class="inline-flex items-center gap-1 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl transition shadow-sm">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            Nuevo
+                        </button>
+                    </div>
+
+                    <!-- Barra de distribución visual del dinero en banco -->
+                    <div class="bg-slate-50 rounded-xl p-3 mb-4 border border-slate-200/80">
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-slate-600 font-medium">Saldo Total en App Banorte:</span>
+                            <span id="banortePhysicalTotal" class="font-bold text-slate-900">$0.00</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-emerald-200 rounded-full overflow-hidden flex">
+                            <div id="apartadosProgressBar" class="bg-indigo-600 h-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                        <div class="flex justify-between text-[11px] mt-1.5 text-slate-500">
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-600 inline-block"></span> Apartado: <strong id="barApartadoVal">$0</strong></span>
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> Libre: <strong id="barFreeVal">$0</strong></span>
+                        </div>
+                    </div>
+
+                    <!-- Formulario colapsable para crear nuevo apartado -->
+                    <form id="newApartadoForm" class="hidden mb-4 p-3.5 bg-indigo-50/60 border border-indigo-100 rounded-xl space-y-3 fade-in">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-bold text-indigo-900">Crear Nuevo Apartado</span>
+                            <button type="button" onclick="toggleNewApartadoForm()" class="text-slate-400 hover:text-slate-600">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nombre del apartado</label>
+                                <input type="text" id="apName" required placeholder="Ej. Renta, Pago TDC, Ahorro" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Meta opcional ($ MXN)</label>
+                                <input type="number" id="apGoal" min="0" step="1" placeholder="Ej. 5000" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                        </div>
+                        <div class="flex justify-end">
+                            <button type="submit" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg transition">
+                                Crear Apartado
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Lista de Apartados -->
+                    <div id="apartadosList" class="space-y-3 max-h-[340px] overflow-y-auto pr-1">
+                        <!-- Renderizado dinámicamente -->
+                    </div>
+                </div>
+
+                <!-- 4. CONCILIACIÓN MENSUAL DETALLADA -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2">
+                            <div class="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                                <i data-lucide="scale" class="w-4 h-4"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base font-bold text-slate-900">Conciliación Mensual</h2>
+                                <p id="reconcilePeriodLabel" class="text-xs text-slate-500">Periodo actual</p>
+                            </div>
+                        </div>
+                        <button onclick="editInitialBalances()" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 underline">
+                            Ajustar saldos iniciales
+                        </button>
+                    </div>
+
+                    <!-- Bloque 1: Conciliación Cuenta Débito (Banorte) -->
+                    <div class="space-y-2.5 text-sm border-b border-slate-100 pb-4 mb-4">
+                        <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Cuenta Débito / Banco</div>
+                        
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-600">Saldo inicial del mes:</span>
+                            <span id="recInitBank" class="font-semibold text-slate-800">$0.00</span>
+                        </div>
+                        <div class="flex justify-between items-center text-emerald-700">
+                            <span>(+) Ingresos y transferencias recibidas:</span>
+                            <span id="recInBank" class="font-semibold">+$0.00</span>
+                        </div>
+                        <div class="flex justify-between items-center text-rose-600">
+                            <span>(-) Pagos con débito y transferencias:</span>
+                            <span id="recOutBank" class="font-semibold">-$0.00</span>
+                        </div>
+                        <div class="flex justify-between items-center text-amber-700">
+                            <span>(-) Retiros de efectivo (Cajero):</span>
+                            <span id="recAtmBank" class="font-semibold">-$0.00</span>
+                        </div>
+                        <div class="flex justify-between items-center text-rose-600">
+                            <span>(-) Pagos a Tarjeta de Crédito:</span>
+                            <span id="recCcPayBank" class="font-semibold">-$0.00</span>
+                        </div>
+                        <div class="pt-2 border-t border-dashed border-slate-200 flex justify-between items-center font-bold text-slate-900">
+                            <span>Saldo Final en Banco (Edo. Cuenta):</span>
+                            <span id="recFinalBank" class="text-base text-emerald-700">$0.00</span>
+                        </div>
+                    </div>
+
+                    <!-- Bloque 2: Conciliación Efectivo y Crédito -->
+                    <div class="space-y-2.5 text-sm">
+                        <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Efectivo y Tarjeta de Crédito</div>
+
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-600">Efectivo inicial + recibido + retiros:</span>
+                            <span id="recCashInTotal" class="font-medium text-slate-800">$0.00</span>
+                        </div>
+                        <div class="flex justify-between items-center text-rose-600">
+                            <span>(-) Gastos pagados en efectivo:</span>
+                            <span id="recCashOut" class="font-medium">-$0.00</span>
+                        </div>
+                        <div class="flex justify-between items-center font-semibold text-teal-800 bg-teal-50/70 px-2.5 py-1.5 rounded-lg">
+                            <span>Efectivo esperado en cartera:</span>
+                            <span id="recFinalCash">$0.00</span>
+                        </div>
+
+                        <div class="pt-2 flex justify-between items-center">
+                            <span class="text-slate-600">Consumos Tarjeta Crédito (mes):</span>
+                            <span id="recCcCharges" class="font-semibold text-rose-600">$0.00</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-600">Abonos / Pagos a TDC (mes):</span>
+                            <span id="recCcPayments" class="font-semibold text-emerald-600">-$0.00</span>
+                        </div>
+                        <div class="flex justify-between items-center font-semibold text-slate-800 bg-slate-100 px-2.5 py-1.5 rounded-lg">
+                            <span>Saldo neto TDC del periodo:</span>
+                            <span id="recCcNet">$0.00</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL PARA ABONAR / RETIRAR DE APARTADOS -->
+    <div id="apartadoActionModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-200 fade-in">
+            <div class="flex justify-between items-center mb-3">
+                <h3 id="apModalTitle" class="text-base font-bold text-slate-900">Mover dinero en Apartado</h3>
+                <button onclick="closeApartadoModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p id="apModalSubtitle" class="text-xs text-slate-500 mb-4"></p>
+            <form id="apartadoMoveForm" class="space-y-4">
+                <input type="hidden" id="apModalId">
+                <input type="hidden" id="apModalMode">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Monto ($ MXN)</label>
+                    <input type="number" id="apModalAmount" step="0.01" min="0.01" required placeholder="0.00"
+                        class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeApartadoModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+                    <button type="submit" id="apModalSubmitBtn" class="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm">Confirmar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL PARA AJUSTAR SALDOS INICIALES DEL MES -->
+    <div id="initialBalanceModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 fade-in">
+            <div class="flex justify-between items-center mb-3">
+                <h3 class="text-base font-bold text-slate-900">Saldos Iniciales del Mes</h3>
+                <button onclick="closeInitialBalanceModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 mb-4">Define con cuánto dinero iniciaste este mes para que la conciliación cuadre exactamente con tu estado de cuenta.</p>
+            <form id="initialBalanceForm" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Saldo Inicial en Cuenta Débito (Banorte)</label>
+                    <input type="number" id="initBankInput" step="0.01" required class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Efectivo Inicial en Cartera</label>
+                    <input type="number" id="initCashInput" step="0.01" required class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Saldo Inicial Deuda Tarjeta Crédito</label>
+                    <input type="number" id="initCcInput" step="0.01" required class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeInitialBalanceModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl">Guardar Saldos</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL DE GESTIÓN DE DATOS (REINICIAR / DEMO) -->
+    <div id="resetModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 fade-in">
+            <div class="flex justify-between items-center mb-3">
+                <h3 class="text-base font-bold text-slate-900">Opciones de Almacenamiento</h3>
+                <button onclick="closeResetModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-600 mb-4 leading-relaxed">
+                Tus datos se guardan automáticamente en este navegador. Puedes cargar datos de demostración o limpiar todo para empezar desde cero.
+            </p>
+            <div class="space-y-2.5">
+                <button onclick="loadDemoData()" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs rounded-xl border border-indigo-200 transition">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    Restaurar Datos de Ejemplo
+                </button>
+                <button onclick="clearAllData()" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs rounded-xl border border-rose-200 transition">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    Borrar Todo y Empezar en Cero
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LÓGICA DE LA APLICACIÓN -->
+    <script>
+        // ==========================================
+        // 1. ESTADO Y CONFIGURACIÓN INICIAL
+        // ==========================================
+        const STORAGE_KEY = 'mi_control_financiero_v1';
+        const MONTHS_ES = [
+            'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+            'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+        ];
+
+        const today = new Date();
+        let currentMonth = today.getMonth(); // 0 - 11
+        let currentYear = today.getFullYear();
+        let activeFilter = 'all';
+
+        // Estructura principal de datos
+        let appState = {
+            transactions: [],
+            apartados: [],
+            // Saldos iniciales por clave "YYYY-MM": { bank: 0, cash: 0, cc: 0 }
+            monthlyInitials: {}
+        };
+
+        // Formateador de moneda MXN
+        const formatMXN = (amount) => {
+            return new Intl.NumberFormat('es-MX', {
+                style: 'currency',
+                currency: 'MXN',
+                minimumFractionDigits: 2
+            }).format(amount || 0);
+        };
+
+        // Sistema de notificaciones Toast (sin alert())
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-slate-900 text-white border-emerald-500',
+                error: 'bg-rose-600 text-white border-rose-800',
+                info: 'bg-indigo-600 text-white border-indigo-800'
+            };
+            toast.className = `${colors[type] || colors.success} border-l-4 px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 pointer-events-auto fade-in`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // ==========================================
+        // 2. PERSISTENCIA Y DATOS DE EJEMPLO
+        // ==========================================
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.error('Error guardando en localStorage:', e);
+            }
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    appState = JSON.parse(raw);
+                    if (!appState.transactions) appState.transactions = [];
+                    if (!appState.apartados) appState.apartados = [];
+                    if (!appState.monthlyInitials) appState.monthlyInitials = {};
+                } else {
+                    seedDemoData();
+                }
+            } catch (e) {
+                console.error('Error leyendo localStorage:', e);
+                seedDemoData();
+            }
+        }
+
+        function getMonthKey(year, month) {
+            return `${year}-${String(month + 1).padStart(2, '0')}`;
+        }
+
+        function seedDemoData() {
+            const y = currentYear;
+            const m = String(currentMonth + 1).padStart(2, '0');
+            const key = getMonthKey(y, currentMonth);
+
+            appState = {
+                monthlyInitials: {
+                    [key]: { bank: 15000, cash: 800, cc: 2400 }
+                },
+                apartados: [
+                    { id: 'ap-1', name: 'Renta Departamento', balance: 6500, goal: 6500 },
+                    { id: 'ap-2', name: 'Pago Tarjeta Crédito', balance: 3200, goal: 5000 },
+                    { id: 'ap-3', name: 'Fondo Emergencia', balance: 2500, goal: 10000 }
+                ],
+                transactions: [
+                    {
+                        id: 'tx-1',
+                        type: 'income_bank',
+                        method: 'transfer',
+                        amount: 18500,
+                        concept: 'Pago Quincena / Honorarios',
+                        category: 'Negocio',
+                        date: `${y}-${m}-01`,
+                        needsInvoice: false,
+                        invoiced: false
+                    },
+                    {
+                        id: 'tx-2',
+                        type: 'expense',
+                        method: 'credit',
+                        amount: 1450.50,
+                        concept: 'Despensa Supermercado',
+                        category: 'Comida',
+                        date: `${y}-${m}-03`,
+                        needsInvoice: true,
+                        invoiced: false
+                    },
+                    {
+                        id: 'tx-3',
+                        type: 'atm_withdrawal',
+                        method: 'debit',
+                        amount: 1500,
+                        concept: 'Retiro Cajero Banorte',
+                        category: 'Otro',
+                        date: `${y}-${m}-05`,
+                        needsInvoice: false,
+                        invoiced: false
+                    },
+                    {
+                        id: 'tx-4',
+                        type: 'expense',
+                        method: 'cash',
+                        amount: 320,
+                        concept: 'Comida corrida y café',
+                        category: 'Comida',
+                        date: `${y}-${m}-06`,
+                        needsInvoice: false,
+                        invoiced: false
+                    },
+                    {
+                        id: 'tx-5',
+                        type: 'expense',
+                        method: 'transfer',
+                        amount: 890,
+                        concept: 'Recibo Luz CFE',
+                        category: 'Servicios',
+                        date: `${y}-${m}-08`,
+                        needsInvoice: true,
+                        invoiced: true
+                    },
+                    {
+                        id: 'tx-6',
+                        type: 'cc_payment',
+                        method: 'debit',
+                        amount: 2400,
+                        concept: 'Pago corte anterior TDC',
+                        category: 'Otro',
+                        date: `${y}-${m}-10`,
+                        needsInvoice: false,
+                        invoiced: false
+                    },
+                    {
+                        id: 'tx-7',
+                        type: 'income_cash',
+                        method: 'cash',
+                        amount: 600,
+                        concept: 'Venta artículo usado',
+                        category: 'Otro',
+                        date: `${y}-${m}-12`,
+                        needsInvoice: false,
+                        invoiced: false
+                    }
+                ]
+            };
+            saveState();
+        }
+
+        // ==========================================
+        // 3. SELECTORES DE FECHA Y FORMULARIO INTELIGENTE
+        // ==========================================
+        function initDateSelectors() {
+            const monthSel = document.getElementById('monthSelector');
+            const yearSel = document.getElementById('yearSelector');
+
+            monthSel.innerHTML = MONTHS_ES.map((name, idx) =>
+                `<option value="${idx}" ${idx === currentMonth ? 'selected' : ''}>${name}</option>`
+            ).join('');
+
+            const startYear = today.getFullYear() - 2;
+            const endYear = today.getFullYear() + 2;
+            let yearOpts = '';
+            for (let y = startYear; y <= endYear; y++) {
+                yearOpts += `<option value="${y}" ${y === currentYear ? 'selected' : ''}>${y}</option>`;
+            }
+            yearSel.innerHTML = yearOpts;
+
+            monthSel.addEventListener('change', (e) => {
+                currentMonth = parseInt(e.target.value, 10);
+                syncDefaultFormDate();
+                renderAll();
+            });
+
+            yearSel.addEventListener('change', (e) => {
+                currentYear = parseInt(e.target.value, 10);
+                syncDefaultFormDate();
+                renderAll();
+            });
+
+            document.getElementById('prevMonthBtn').addEventListener('click', () => {
+                currentMonth--;
+                if (currentMonth < 0) {
+                    currentMonth = 11;
+                    currentYear--;
+                }
+                monthSel.value = currentMonth;
+                yearSel.value = currentYear;
+                syncDefaultFormDate();
+                renderAll();
+            });
+
+            document.getElementById('nextMonthBtn').addEventListener('click', () => {
+                currentMonth++;
+                if (currentMonth > 11) {
+                    currentMonth = 0;
+                    currentYear++;
+                }
+                monthSel.value = currentMonth;
+                yearSel.value = currentYear;
+                syncDefaultFormDate();
+                renderAll();
+            });
+
+            syncDefaultFormDate();
+        }
+
+        function syncDefaultFormDate() {
+            const dateInput = document.getElementById('txDate');
+            const isCurrentRealMonth = (currentYear === today.getFullYear() && currentMonth === today.getMonth());
+            const day = isCurrentRealMonth ? String(today.getDate()).padStart(2, '0') : '01';
+            dateInput.value = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${day}`;
+        }
+
+        // Adaptar opciones de método de pago según tipo de movimiento
+        function setupTransactionTypeUI() {
+            const buttons = document.querySelectorAll('.type-btn');
+            const txTypeInput = document.getElementById('txType');
+            const txMethodSelect = document.getElementById('txMethod');
+            const badge = document.getElementById('formHelperBadge');
+
+            const typeConfig = {
+                expense: {
+                    badgeText: 'Salida de dinero',
+                    badgeClass: 'bg-rose-50 text-rose-700',
+                    activeClass: 'border-rose-500 bg-rose-50 text-rose-700',
+                    methods: [
+                        { val: 'debit', label: 'Tarjeta Débito (Banorte)' },
+                        { val: 'credit', label: 'Tarjeta de Crédito' },
+                        { val: 'transfer', label: 'Transferencia Bancaria' },
+                        { val: 'cash', label: 'Efectivo' }
+                    ]
+                },
+                income_bank: {
+                    badgeText: 'Suma a Débito',
+                    badgeClass: 'bg-emerald-50 text-emerald-700',
+                    activeClass: 'border-emerald-500 bg-emerald-50 text-emerald-700',
+                    methods: [
+                        { val: 'transfer', label: 'Transferencia Recibida' },
+                        { val: 'debit', label: 'Depósito a Cuenta Débito' }
+                    ]
+                },
+                income_cash: {
+                    badgeText: 'Suma a Cartera Efectivo',
+                    badgeClass: 'bg-teal-50 text-teal-700',
+                    activeClass: 'border-teal-500 bg-teal-50 text-teal-700',
+                    methods: [
+                        { val: 'cash', label: 'Efectivo Recibido' }
+                    ]
+                },
+                atm_withdrawal: {
+                    badgeText: 'Débito ➔ Efectivo',
+                    badgeClass: 'bg-amber-50 text-amber-700',
+                    activeClass: 'border-amber-500 bg-amber-50 text-amber-700',
+                    methods: [
+                        { val: 'debit', label: 'Retiro Cajero (Cuenta Débito)' }
+                    ]
+                },
+                cc_payment: {
+                    badgeText: 'Débito ➔ Paga TDC',
+                    badgeClass: 'bg-indigo-50 text-indigo-700',
+                    activeClass: 'border-indigo-500 bg-indigo-50 text-indigo-700',
+                    methods: [
+                        { val: 'debit', label: 'Desde Cuenta Débito / Transf.' }
+                    ]
+                }
+            };
+
+            buttons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const selectedType = btn.dataset.type;
+                    txTypeInput.value = selectedType;
+
+                    // Reset estilos botones
+                    buttons.forEach(b => {
+                        b.className = 'type-btn flex flex-col items-center justify-center p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold transition' + (b.dataset.type === 'cc_payment' ? ' col-span-2 sm:col-span-1' : '');
+                    });
+
+                    const cfg = typeConfig[selectedType];
+                    btn.className = `type-btn active flex flex-col items-center justify-center p-2.5 rounded-xl border text-xs font-semibold transition ${cfg.activeClass}` + (selectedType === 'cc_payment' ? ' col-span-2 sm:col-span-1' : '');
+
+                    badge.textContent = cfg.badgeText;
+                    badge.className = `text-xs font-medium px-2.5 py-1 rounded-full ${cfg.badgeClass}`;
+
+                    txMethodSelect.innerHTML = cfg.methods.map(m =>
+                        `<option value="${m.val}">${m.label}</option>`
+                    ).join('');
+                });
+            });
+        }
+
+        // ==========================================
+        // 4. CÁLCULOS FINANCIEROS Y CONCILIACIÓN
+        // ==========================================
+        function getInitialsForCurrentMonth() {
+            const key = getMonthKey(currentYear, currentMonth);
+            if (!appState.monthlyInitials[key]) {
+                // Intentar calcular arrastre del mes anterior si existen movimientos previos
+                appState.monthlyInitials[key] = { bank: 0, cash: 0, cc: 0 };
+            }
+            return appState.monthlyInitials[key];
+        }
+
+        function getFilteredMonthTransactions() {
+            const prefix = getMonthKey(currentYear, currentMonth);
+            return appState.transactions
+                .filter(tx => tx.date && tx.date.startsWith(prefix))
+                .sort((a, b) => new Date(b.date) - new Date(a.date));
+        }
+
+        function calculateMetrics() {
+            const initials = getInitialsForCurrentMonth();
+            const monthTxs = getFilteredMonthTransactions();
+
+            let bankIncome = 0;        // Transferencias / depósitos recibidos en banco
+            let bankDirectOut = 0;     // Gastos pagados con débito o transferencia
+            let atmWithdrawals = 0;    // Retiros de efectivo (débito -> efectivo)
+            let ccPayments = 0;        // Pagos hechos a tarjeta de crédito desde débito
+
+            let cashReceived = 0;      // Efectivo recibido directo
+            let cashSpent = 0;         // Gastos pagados en efectivo
+
+            let ccCharges = 0;         // Compras con tarjeta de crédito
+            let pendingInvoices = 0;   // Cantidad de movimientos marcados por facturar y aún pendientes
+
+            monthTxs.forEach(tx => {
+                const amt = parseFloat(tx.amount) || 0;
+
+                if (tx.needsInvoice && !tx.invoiced) {
+                    pendingInvoices++;
+                }
+
+                switch (tx.type) {
+                    case 'income_bank':
+                        bankIncome += amt;
+                        break;
+                    case 'income_cash':
+                        cashReceived += amt;
+                        break;
+                    case 'atm_withdrawal':
+                        atmWithdrawals += amt;
+                        break;
+                    case 'cc_payment':
+                        ccPayments += amt;
+                        break;
+                    case 'expense':
+                        if (tx.method === 'debit' || tx.method === 'transfer') {
+                            bankDirectOut += amt;
+                        } else if (tx.method === 'cash') {
+                            cashSpent += amt;
+                        } else if (tx.method === 'credit') {
+                            ccCharges += amt;
+                        }
+                        break;
+                }
+            });
+
+            // Saldo total físico en cuenta débito Banorte
+            const totalBankBalance = initials.bank + bankIncome - bankDirectOut - atmWithdrawals - ccPayments;
+
+            // Total reservado en apartados
+            const totalApartados = appState.apartados.reduce((acc, ap) => acc + (parseFloat(ap.balance) || 0), 0);
+
+            // Saldo libre real en débito
+            const freeBankBalance = totalBankBalance - totalApartados;
+
+            // Efectivo en cartera
+            const totalCashIn = initials.cash + cashReceived + atmWithdrawals;
+            const finalCashBalance = totalCashIn - cashSpent;
+
+            // Deuda acumulada en Tarjeta de Crédito
+            const finalCcDebt = initials.cc + ccCharges - ccPayments;
+
+            // Flujo neto del mes (Ingresos reales vs Gastos reales, excluyendo movimientos internos como retiros y pago TDC)
+            const totalRealIncome = bankIncome + cashReceived;
+            const totalRealExpenses = bankDirectOut + cashSpent + ccCharges;
+            const netMonthFlow = totalRealIncome - totalRealExpenses;
+
+            return {
+                initials,
+                monthTxs,
+                bankIncome,
+                bankDirectOut,
+                atmWithdrawals,
+                ccPayments,
+                totalBankBalance,
+                totalApartados,
+                freeBankBalance,
+                cashReceived,
+                cashSpent,
+                totalCashIn,
+                finalCashBalance,
+                ccCharges,
+                finalCcDebt,
+                netMonthFlow,
+                pendingInvoices
+            };
+        }
+
+        // ==========================================
+        // 5. RENDERIZADO DE INTERFAZ
+        // ==========================================
+        function renderAll() {
+            const m = calculateMetrics();
+
+            // 1. Tarjetas Superiores
+            const debitFreeEl = document.getElementById('cardDebitFree');
+            debitFreeEl.textContent = formatMXN(m.freeBankBalance);
+            debitFreeEl.className = `text-2xl font-bold ${m.freeBankBalance < 0 ? 'text-rose-600' : 'text-slate-900'}`;
+            document.getElementById('cardDebitTotal').textContent = formatMXN(m.totalBankBalance);
+
+            document.getElementById('cardApartadosTotal').textContent = formatMXN(m.totalApartados);
+            document.getElementById('cardApartadosCount').textContent = appState.apartados.length;
+
+            const cashEl = document.getElementById('cardCashBalance');
+            cashEl.textContent = formatMXN(m.finalCashBalance);
+            cashEl.className = `text-2xl font-bold ${m.finalCashBalance < 0 ? 'text-rose-600' : 'text-slate-900'}`;
+
+            document.getElementById('cardCreditDebt').textContent = formatMXN(m.finalCcDebt);
+            document.getElementById('cardInvoicePending').textContent = `${m.pendingInvoices} ${m.pendingInvoices === 1 ? 'pendiente' : 'pendientes'}`;
+
+            const netEl = document.getElementById('cardNetMonth');
+            netEl.textContent = (m.netMonthFlow >= 0 ? '+' : '') + formatMXN(m.netMonthFlow);
+            netEl.className = `text-2xl font-bold ${m.netMonthFlow >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+
+            // 2. Conciliación Mensual
+            document.getElementById('reconcilePeriodLabel').textContent = `${MONTHS_ES[currentMonth]} ${currentYear}`;
+            document.getElementById('recInitBank').textContent = formatMXN(m.initials.bank);
+            document.getElementById('recInBank').textContent = `+${formatMXN(m.bankIncome)}`;
+            document.getElementById('recOutBank').textContent = `-${formatMXN(m.bankDirectOut)}`;
+            document.getElementById('recAtmBank').textContent = `-${formatMXN(m.atmWithdrawals)}`;
+            document.getElementById('recCcPayBank').textContent = `-${formatMXN(m.ccPayments)}`;
+            document.getElementById('recFinalBank').textContent = formatMXN(m.totalBankBalance);
+
+            document.getElementById('recCashInTotal').textContent = formatMXN(m.totalCashIn);
+            document.getElementById('recCashOut').textContent = `-${formatMXN(m.cashSpent)}`;
+            document.getElementById('recFinalCash').textContent = formatMXN(m.finalCashBalance);
+
+            document.getElementById('recCcCharges').textContent = formatMXN(m.ccCharges);
+            document.getElementById('recCcPayments').textContent = `-${formatMXN(m.ccPayments)}`;
+            document.getElementById('recCcNet').textContent = formatMXN(m.finalCcDebt);
+
+            // 3. Renderizar Apartados
+            renderApartados(m);
+
+            // 4. Renderizar Lista de Movimientos
+            renderTransactionsList(m.monthTxs);
+
+            // Re-inicializar iconos Lucide
+            lucide.createIcons();
+        }
+
+        function renderApartados(metrics) {
+            const listEl = document.getElementById('apartadosList');
+            document.getElementById('banortePhysicalTotal').textContent = formatMXN(metrics.totalBankBalance);
+            document.getElementById('barApartadoVal').textContent = formatMXN(metrics.totalApartados);
+            document.getElementById('barFreeVal').textContent = formatMXN(Math.max(0, metrics.freeBankBalance));
+
+            const pct = metrics.totalBankBalance > 0
+                ? Math.min(100, Math.round((metrics.totalApartados / metrics.totalBankBalance) * 100))
+                : 0;
+            document.getElementById('apartadosProgressBar').style.width = `${pct}%`;
+
+            if (appState.apartados.length === 0) {
+                listEl.innerHTML = `
+                    <div class="text-center py-6 px-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                        <p class="text-xs text-slate-500">No tienes apartados creados aún.</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Crea uno para separar dinero de tu cuenta débito.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = appState.apartados.map(ap => {
+                const hasGoal = ap.goal && ap.goal > 0;
+                const progress = hasGoal ? Math.min(100, Math.round((ap.balance / ap.goal) * 100)) : 0;
+
+                return `
+                    <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white transition">
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-800">${escapeHTML(ap.name)}</h3>
+                                ${hasGoal
+                                    ? `<p class="text-[11px] text-slate-500">Meta: ${formatMXN(ap.goal)} (${progress}%)</p>`
+                                    : `<p class="text-[11px] text-slate-400">Sin meta definida</p>`
+                                }
+                            </div>
+                            <div class="text-right">
+                                <span class="text-base font-bold text-indigo-700">${formatMXN(ap.balance)}</span>
+                            </div>
+                        </div>
+
+                        ${hasGoal ? `
+                            <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden mb-3">
+                                <div class="bg-indigo-600 h-full rounded-full" style="width: ${progress}%"></div>
+                            </div>
+                        ` : ''}
+
+                        <div class="flex items-center justify-between gap-2 pt-1">
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="openApartadoModal('${ap.id}', 'deposit')" class="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition">
+                                    <i data-lucide="plus" class="w-3 h-3"></i> Abonar
+                                </button>
+                                <button onclick="openApartadoModal('${ap.id}', 'withdraw')" class="inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold rounded-lg transition">
+                                    <i data-lucide="minus" class="w-3 h-3"></i> Retirar
+                                </button>
+                            </div>
+                            <button onclick="deleteApartado('${ap.id}')" title="Eliminar apartado" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderTransactionsList(monthTxs) {
+            const container = document.getElementById('transactionsList');
+
+            const filtered = monthTxs.filter(tx => {
+                if (activeFilter === 'all') return true;
+                if (activeFilter === 'invoice_pending') return tx.needsInvoice && !tx.invoiced;
+                if (activeFilter === 'credit') return tx.method === 'credit' || tx.type === 'cc_payment';
+                if (activeFilter === 'debit_transfer') return tx.method === 'debit' || tx.method === 'transfer';
+                if (activeFilter === 'cash') return tx.method === 'cash' || tx.type === 'atm_withdrawal';
+                return true;
+            });
+
+            document.getElementById('txCountBadge').textContent = `${filtered.length} ${filtered.length === 1 ? 'registro' : 'registros'}`;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="py-12 px-4 text-center">
+                        <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                            <i data-lucide="receipt" class="w-6 h-6"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-slate-700">No hay movimientos en esta vista</p>
+                        <p class="text-xs text-slate-500 mt-1">Registra un gasto, ingreso o cambia el filtro superior.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const methodLabels = {
+                debit: 'Débito',
+                credit: 'Crédito',
+                transfer: 'Transferencia',
+                cash: 'Efectivo'
+            };
+
+            const typeBadges = {
+                expense: { sign: '-', color: 'text-rose-600', icon: 'arrow-up-right', bg: 'bg-rose-50 text-rose-600' },
+                income_bank: { sign: '+', color: 'text-emerald-600', icon: 'arrow-down-left', bg: 'bg-emerald-50 text-emerald-600' },
+                income_cash: { sign: '+', color: 'text-teal-600', icon: 'coins', bg: 'bg-teal-50 text-teal-600' },
+                atm_withdrawal: { sign: '⇄', color: 'text-amber-600', icon: 'repeat', bg: 'bg-amber-50 text-amber-600' },
+                cc_payment: { sign: '✓', color: 'text-indigo-600', icon: 'credit-card', bg: 'bg-indigo-50 text-indigo-600' }
+            };
+
+            container.innerHTML = filtered.map(tx => {
+                const style = typeBadges[tx.type] || typeBadges.expense;
+                const formattedDate = tx.date.split('-').reverse().join('/');
+
+                // Badge de facturación interactivo
+                let invoiceControl = '';
+                if (tx.needsInvoice) {
+                    if (tx.invoiced) {
+                        invoiceControl = `
+                            <button onclick="toggleInvoiceStatus('${tx.id}')" title="Clic para marcar como pendiente"
+                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">
+                                <i data-lucide="check" class="w-3 h-3"></i> Facturado
+                            </button>
+                        `;
+                    } else {
+                        invoiceControl = `
+                            <button onclick="toggleInvoiceStatus('${tx.id}')" title="Clic para marcar como facturado"
+                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-300 hover:bg-amber-100 transition">
+                                <i data-lucide="clock" class="w-3 h-3"></i> Por Facturar
+                            </button>
+                        `;
+                    }
+                }
+
+                return `
+                    <div class="p-4 hover:bg-slate-50/80 transition flex items-center justify-between gap-3 group">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-xl ${style.bg} flex items-center justify-center shrink-0 mt-0.5">
+                                <i data-lucide="${style.icon}" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p class="text-sm font-semibold text-slate-900 truncate">${escapeHTML(tx.concept)}</p>
+                                    ${invoiceControl}
+                                </div>
+                                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 mt-0.5">
+                                    <span>${formattedDate}</span>
+                                    <span>•</span>
+                                    <span class="font-medium text-slate-600">${methodLabels[tx.method] || tx.method}</span>
+                                    <span>•</span>
+                                    <span class="bg-slate-100 px-1.5 py-0.2 rounded text-slate-600">${escapeHTML(tx.category)}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-3 shrink-0">
+                            <span class="text-sm sm:text-base font-bold ${style.color}">
+                                ${style.sign}${formatMXN(tx.amount)}
+                            </span>
+                            <button onclick="deleteTransaction('${tx.id}')" title="Eliminar movimiento"
+                                class="p-1.5 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 6. MANEJADORES DE EVENTOS (ACCIONES)
+        // ==========================================
+        // Guardar nueva transacción
+        document.getElementById('transactionForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const type = document.getElementById('txType').value;
+            const amount = parseFloat(document.getElementById('txAmount').value);
+            const method = document.getElementById('txMethod').value;
+            const date = document.getElementById('txDate').value;
+            const concept = document.getElementById('txConcept').value.trim();
+            const category = document.getElementById('txCategory').value;
+            const needsInvoice = document.getElementById('txNeedsInvoice').checked;
+
+            if (!amount || amount <= 0 || !concept || !date) {
+                showToast('Por favor completa monto, fecha y concepto válidos.', 'error');
+                return;
+            }
+
+            const newTx = {
+                id: 'tx-' + Date.now(),
+                type,
+                method,
+                amount,
+                concept,
+                category,
+                date,
+                needsInvoice,
+                invoiced: false
+            };
+
+            appState.transactions.push(newTx);
+            saveState();
+
+            // Si el usuario registró en otro mes, cambiar vista a ese mes automáticamente
+            const [txY, txM] = date.split('-').map(Number);
+            if (txY !== currentYear || (txM - 1) !== currentMonth) {
+                currentYear = txY;
+                currentMonth = txM - 1;
+                document.getElementById('yearSelector').value = currentYear;
+                document.getElementById('monthSelector').value = currentMonth;
+            }
+
+            // Limpiar campos
+            document.getElementById('txAmount').value = '';
+            document.getElementById('txConcept').value = '';
+            document.getElementById('txNeedsInvoice').checked = false;
+
+            showToast('Movimiento guardado correctamente');
+            renderAll();
+        });
+
+        // Cambiar estado de facturación con 1 clic
+        window.toggleInvoiceStatus = function(id) {
+            const tx = appState.transactions.find(t => t.id === id);
+            if (tx) {
+                tx.invoiced = !tx.invoiced;
+                saveState();
+                renderAll();
+                showToast(tx.invoiced ? 'Marcado como Facturado' : 'Marcado como Pendiente de Facturar', 'info');
+            }
+        };
+
+        // Eliminar movimiento
+        window.deleteTransaction = function(id) {
+            appState.transactions = appState.transactions.filter(t => t.id !== id);
+            saveState();
+            renderAll();
+            showToast('Movimiento eliminado');
+        };
+
+        // Filtros rápidos
+        document.querySelectorAll('.filter-pill').forEach(pill => {
+            pill.addEventListener('click', () => {
+                activeFilter = pill.dataset.filter;
+                document.querySelectorAll('.filter-pill').forEach(p => {
+                    p.className = 'filter-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+                });
+                pill.className = 'filter-pill active px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white transition';
+                renderAll();
+            });
+        });
+
+        // ==========================================
+        // 7. GESTIÓN DE APARTADOS (BANORTE)
+        // ==========================================
+        window.toggleNewApartadoForm = function() {
+            const form = document.getElementById('newApartadoForm');
+            form.classList.toggle('hidden');
+        };
+
+        document.getElementById('newApartadoForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('apName').value.trim();
+            const goal = parseFloat(document.getElementById('apGoal').value) || 0;
+
+            if (!name) return;
+
+            appState.apartados.push({
+                id: 'ap-' + Date.now(),
+                name,
+                balance: 0,
+                goal
+            });
+
+            document.getElementById('apName').value = '';
+            document.getElementById('apGoal').value = '';
+            document.getElementById('newApartadoForm').classList.add('hidden');
+
+            saveState();
+            renderAll();
+            showToast(`Apartado "${name}" creado`);
+        });
+
+        window.openApartadoModal = function(id, mode) {
+            const ap = appState.apartados.find(a => a.id === id);
+            if (!ap) return;
+
+            const modal = document.getElementById('apartadoActionModal');
+            document.getElementById('apModalId').value = id;
+            document.getElementById('apModalMode').value = mode;
+            document.getElementById('apModalAmount').value = '';
+
+            const title = document.getElementById('apModalTitle');
+            const sub = document.getElementById('apModalSubtitle');
+            const btn = document.getElementById('apModalSubmitBtn');
+
+            if (mode === 'deposit') {
+                title.textContent = `Abonar a "${ap.name}"`;
+                sub.textContent = `Moverá dinero de tu Saldo Libre en Débito hacia este apartado (Saldo actual apartado: ${formatMXN(ap.balance)}).`;
+                btn.className = 'px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm';
+                btn.textContent = 'Abonar al Apartado';
+            } else {
+                title.textContent = `Retirar de "${ap.name}"`;
+                sub.textContent = `Regresará dinero de este apartado hacia tu Saldo Libre en Débito (Disponible en apartado: ${formatMXN(ap.balance)}).`;
+                btn.className = 'px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm';
+                btn.textContent = 'Liberar a Débito';
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('apModalAmount').focus(), 50);
+        };
+
+        window.closeApartadoModal = function() {
+            const modal = document.getElementById('apartadoActionModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        document.getElementById('apartadoMoveForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('apModalId').value;
+            const mode = document.getElementById('apModalMode').value;
+            const amount = parseFloat(document.getElementById('apModalAmount').value);
+
+            const ap = appState.apartados.find(a => a.id === id);
+            if (!ap || !amount || amount <= 0) return;
+
+            const metrics = calculateMetrics();
+
+            if (mode === 'deposit') {
+                if (amount > metrics.freeBankBalance) {
+                    showToast('No tienes suficiente saldo libre en débito para apartar esa cantidad.', 'error');
+                    return;
+                }
+                ap.balance += amount;
+                showToast(`Apartaste ${formatMXN(amount)} en "${ap.name}"`);
+            } else {
+                if (amount > ap.balance) {
+                    showToast('El monto supera lo disponible en este apartado.', 'error');
+                    return;
+                }
+                ap.balance -= amount;
+                showToast(`Liberaste ${formatMXN(amount)} a tu cuenta débito`);
+            }
+
+            saveState();
+            closeApartadoModal();
+            renderAll();
+        });
+
+        window.deleteApartado = function(id) {
+            const ap = appState.apartados.find(a => a.id === id);
+            if (!ap) return;
+            appState.apartados = appState.apartados.filter(a => a.id !== id);
+            saveState();
+            renderAll();
+            showToast(`Apartado "${ap.name}" eliminado (saldo liberado)`);
+        };
+
+        // ==========================================
+        // 8. AJUSTE DE SALDOS INICIALES, CSV Y RESET
+        // ==========================================
+        window.editInitialBalances = function() {
+            const initials = getInitialsForCurrentMonth();
+            document.getElementById('initBankInput').value = initials.bank;
+            document.getElementById('initCashInput').value = initials.cash;
+            document.getElementById('initCcInput').value = initials.cc;
+
+            const modal = document.getElementById('initialBalanceModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeInitialBalanceModal = function() {
+            const modal = document.getElementById('initialBalanceModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        document.getElementById('initialBalanceForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const key = getMonthKey(currentYear, currentMonth);
+            appState.monthlyInitials[key] = {
+                bank: parseFloat(document.getElementById('initBankInput').value) || 0,
+                cash: parseFloat(document.getElementById('initCashInput').value) || 0,
+                cc: parseFloat(document.getElementById('initCcInput').value) || 0
+            };
+            saveState();
+            closeInitialBalanceModal();
+            renderAll();
+            showToast('Saldos iniciales actualizados');
+        });
+
+        window.openResetModal = function() {
+            const modal = document.getElementById('resetModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeResetModal = function() {
+            const modal = document.getElementById('resetModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.loadDemoData = function() {
+            seedDemoData();
+            closeResetModal();
+            renderAll();
+            showToast('Datos de ejemplo restaurados', 'info');
+        };
+
+        window.clearAllData = function() {
+            appState = {
+                transactions: [],
+                apartados: [],
+                monthlyInitials: {}
+            };
+            saveState();
+            closeResetModal();
+            renderAll();
+            showToast('Todos los datos han sido borrados');
+        };
+
+        // Exportar resumen y movimientos del mes a CSV
+        window.exportToCSV = function() {
+            const m = calculateMetrics();
+            const periodName = `${MONTHS_ES[currentMonth]}_${currentYear}`;
+
+            let csv = '\uFEFF'; // BOM para acentos en Excel
+            csv += `RESUMEN CONCILIACION - ${MONTHS_ES[currentMonth].toUpperCase()} ${currentYear}\n`;
+            csv += `Saldo Inicial Debito,${m.initials.bank}\n`;
+            csv += `Ingresos Banco,${m.bankIncome}\n`;
+            csv += `Gastos Debito/Transf,${m.bankDirectOut}\n`;
+            csv += `Retiros Efectivo,${m.atmWithdrawals}\n`;
+            csv += `Pagos a TDC,${m.ccPayments}\n`;
+            csv += `Saldo Final Banco,${m.totalBankBalance}\n`;
+            csv += `Total en Apartados,${m.totalApartados}\n`;
+            csv += `Saldo Libre Debito,${m.freeBankBalance}\n`;
+            csv += `Efectivo en Cartera,${m.finalCashBalance}\n`;
+            csv += `Saldo Neto TDC,${m.finalCcDebt}\n\n`;
+
+            csv += `DETALLE DE MOVIMIENTOS\n`;
+            csv += `Fecha,Tipo,Metodo,Concepto,Categoria,Monto,Requiere Factura,Estado Factura\n`;
+
+            const typeNames = {
+                expense: 'Gasto',
+                income_bank: 'Ingreso Banco',
+                income_cash: 'Efectivo Recibido',
+                atm_withdrawal: 'Retiro Efectivo',
+                cc_payment: 'Pago Tarjeta Credito'
+            };
+
+            m.monthTxs.forEach(tx => {
+                const reqInv = tx.needsInvoice ? 'Si' : 'No';
+                const statusInv = !tx.needsInvoice ? 'N/A' : (tx.invoiced ? 'Facturado' : 'Pendiente');
+                const safeConcept = `"${(tx.concept || '').replace(/"/g, '""')}"`;
+                csv += `${tx.date},${typeNames[tx.type] || tx.type},${tx.method},${safeConcept},${tx.category},${tx.amount},${reqInv},${statusInv}\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `Control_Financiero_${periodName}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('Archivo CSV descargado');
+        };
+
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // ==========================================
+        // 9. INICIALIZACIÓN
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            initDateSelectors();
+            setupTransactionTypeUI();
+            renderAll();
+        });
+    </script>
+</body>
+</html>
